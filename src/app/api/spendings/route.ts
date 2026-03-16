@@ -2,18 +2,17 @@ import { db } from "@/lib/db"
 
 export async function GET() {
     const result = await db.query(`
-    SELECT
-      s.spending_id,
-      s.spending_date,
-      s.value,
-      e.employee_name,
-      d.department_name
-    FROM spendings s
-    JOIN employees e
-      ON e.employee_id = s.employee_id
-    JOIN departments d
-      ON d.department_id = e.department_id
-    ORDER BY s.value ASC
+  SELECT
+s.spending_id,
+s.employee_id,
+s.spending_date,
+s.value,
+e.employee_name,
+d.department_name
+FROM spendings s
+JOIN employees e ON e.employee_id = s.employee_id
+JOIN departments d ON d.department_id = e.department_id
+ORDER BY s.spending_date DESC
   `)
 
     return Response.json(result.rows)

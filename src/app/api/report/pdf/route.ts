@@ -1,59 +1,104 @@
 import { db } from "@/lib/db"
-import { PDFDocument, StandardFonts } from "pdf-lib"
 
 export async function GET(req: Request) {
+
     const { searchParams } = new URL(req.url)
 
-    const min = searchParams.get("min") ?? "0"
-    const max = searchParams.get("max") ?? "999999999"
+    const min = searchParams.get("min") || "0"
+    const max = searchParams.get("max") || "999999999"
 
     const result = await db.query(
         `
     SELECT spending_date, value
     FROM spendings
     WHERE
-      spending_date BETWEEN '2020-01-01' AND '2025-12-31'
+      spending_date >= '2020-01-01'
       AND value BETWEEN $1 AND $2
-    ORDER BY spending_date ASC
+    ORDER BY spending_date
     `,
         [min, max]
     )
 
-    const pdfDoc = await PDFDocument.create()
-    const page = pdfDoc.addPage([600, 800])
+    const rows = result.rows
 
-    const font = await pdfDoc.embedFont(StandardFonts.Helvetica)
+    const formatDate = (date: string) =>
+        new Intl.DateTimeFormat("id-ID", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric"
+        }).format(new Date(date))
 
-    let y = 750
+    const formatCurrency = (value: number) =>
+        new Intl.NumberFormat("id-ID", {
+            style: "currency",
+            currency: "IDR",
+            minimumFractionDigits: 0
+        }).format(value)
 
-    page.drawText("Spending Report", {
-        x: 50,
-        y,
-        size: 20,
-        font
-    })
+    const tableRows = rows
+        .map((r, i) => `
+      <tr>
+        <td>${i + 1}</td>
+        <td>${formatDate(r.spending_date)}</td>
+        <td>${formatCurrency(r.value)}</td>
+      </tr>
+    `)
+        .join("")
 
-    y -= 40
+    const html = `
+   <html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Spending Report</title>
+    <style>
+      body {
+        font-family: Arial;
+        padding: 40px;
+      }
+      h1 {
+        text-align: center;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 20px;
+      }
+      th, td {
+        border: 1px solid #ccc;
+        padding: 8px;
+      }
+      th {
+        background: #f5f5f5;
+      }
+    </style>
+  </head>
+      <body>
+        <h1>Spending Report</h1>
 
-    result.rows.forEach((row: any) => {
-        const line = `${row.spending_date} - ${row.value}`
+        <table>
+          <thead>
+            <tr>
+              <th>No</th>
+              <th>Date</th>
+              <th>Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${tableRows}
+          </tbody>
+        </table>
 
-        page.drawText(line, {
-            x: 50,
-            y,
-            size: 12,
-            font
-        })
+        <script>
+          window.print()
+        </script>
 
-        y -= 20
-    })
+      </body>
+    </html>
+  `
 
-    const pdfBytes = await pdfDoc.save()
-
-    return new Response(pdfBytes, {
+    return new Response(html, {
         headers: {
-            "Content-Type": "application/pdf",
-            "Content-Disposition": "attachment; filename=spending-report.pdf"
+            "Content-Type": "text/html"
         }
     })
 }

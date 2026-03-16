@@ -20,33 +20,47 @@ export async function PUT(
     return Response.json(result.rows[0])
 }
 
+
 export async function DELETE(
     req: Request,
     context: { params: Promise<{ id: string }> }
 ) {
+
     const { id } = await context.params
 
     try {
+
         await db.query(
             `
-      DELETE FROM departments
-      WHERE department_id = $1
-      `,
+   DELETE FROM departments
+   WHERE department_id = $1
+   `,
             [id]
         )
 
-        return Response.json({ success: true })
-    } catch (error: any) {
-        if (error.code === "23503") {
+        return Response.json({
+            message: "Department berhasil dihapus"
+        })
+
+    } catch (err: any) {
+
+        // FK constraint error
+        if (err.code === "23503") {
+
             return Response.json(
                 {
-                    message:
-                        "Department tidak bisa dihapus karena masih digunakan oleh employees."
+                    message: "Department tidak bisa dihapus karena masih memiliki employee"
                 },
                 { status: 400 }
             )
+
         }
 
-        throw error
+        return Response.json(
+            { message: "Internal server error" },
+            { status: 500 }
+        )
+
     }
+
 }
